@@ -679,7 +679,7 @@ export function registerManagedRoutes(app: Hono<AppBindings>) {
     }),
     async (c) => {
       const { requestContext, workspaceId } = requireWorkspace(c);
-      const body = await parseJsonBody(hubSkillInstallWriteSchema, c.req.raw).catch(() => ({} as any));
+      const body = await parseJsonBody(hubSkillInstallWriteSchema, c.req.raw);
       return c.json(buildSuccessResponse(requestContext.requestId, await requestContext.services.managed.installHubSkill(workspaceId, { name: c.req.param("name") ?? "", overwrite: body.overwrite, repo: body.repo })));
     },
   );
@@ -745,7 +745,7 @@ export function registerManagedRoutes(app: Hono<AppBindings>) {
   });
   addCompatibilityRoute(app, "POST", "/workspace/:workspaceId/skills/hub/:name", async (c) => {
     const { requestContext, workspaceId } = requireWorkspace(c);
-    const body = await parseJsonBody(hubSkillInstallWriteSchema, c.req.raw).catch(() => ({} as any));
+    const body = await parseJsonBody(hubSkillInstallWriteSchema, c.req.raw);
     return c.json({ ok: true, ...(await requestContext.services.managed.installHubSkill(workspaceId, { name: c.req.param("name") ?? "", overwrite: body.overwrite, repo: body.repo })) });
   });
 
