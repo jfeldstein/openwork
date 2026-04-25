@@ -740,10 +740,14 @@ export function createWorkspaceFileService(input: {
       const rootDir = resolveOutboxDir(resolveWorkspaceRoot(workspace));
       const relativePath = decodeArtifactId(artifactId);
       const absolutePath = resolveSafeChildPath(rootDir, relativePath);
-      if (!fs.existsSync(absolutePath) || !fs.statSync(absolutePath).isFile()) {
+      if (!fs.existsSync(absolutePath)) {
         throw new HTTPException(404, { message: "Artifact not found." });
       }
-      return { absolutePath, filename: path.basename(relativePath), size: fs.statSync(absolutePath).size };
+      const info = fs.statSync(absolutePath);
+      if (!info.isFile()) {
+        throw new HTTPException(404, { message: "Artifact not found." });
+      }
+      return { absolutePath, filename: path.basename(relativePath), size: info.size };
     },
 
     async downloadInboxItem(workspaceId: string, inboxId: string) {
@@ -766,10 +770,14 @@ export function createWorkspaceFileService(input: {
       const rootDir = resolveInboxDir(resolveWorkspaceRoot(workspace));
       const relativePath = decodeArtifactId(inboxId);
       const absolutePath = resolveSafeChildPath(rootDir, relativePath);
-      if (!fs.existsSync(absolutePath) || !fs.statSync(absolutePath).isFile()) {
+      if (!fs.existsSync(absolutePath)) {
         throw new HTTPException(404, { message: "Inbox item not found." });
       }
-      return { absolutePath, filename: path.basename(relativePath), size: fs.statSync(absolutePath).size };
+      const info = fs.statSync(absolutePath);
+      if (!info.isFile()) {
+        throw new HTTPException(404, { message: "Inbox item not found." });
+      }
+      return { absolutePath, filename: path.basename(relativePath), size: info.size };
     },
 
     getReloadEvents(workspaceId: string, since?: number) {
