@@ -65,7 +65,7 @@ type FileSessionEvent = {
   workspaceId: string;
 };
 
-class LocalFileSessionStore {
+export class LocalFileSessionStore {
   private sessions = new Map<string, FileSessionRecord>();
 
   private workspaceEvents = new Map<string, { events: FileSessionEvent[]; seq: number }>();
@@ -84,6 +84,10 @@ class LocalFileSessionStore {
     };
     this.sessions.set(record.id, record);
     return record;
+  }
+
+  deleteWorkspace(workspaceId: string) {
+    return this.workspaceEvents.delete(workspaceId);
   }
 
   get(sessionId: string) {
@@ -131,6 +135,19 @@ class LocalFileSessionStore {
     session.expiresAt = nowMs() + ttlMs;
     this.sessions.set(sessionId, session);
     return session;
+  }
+
+  size() {
+    return this.sessions.size;
+  }
+
+  sweepExpired() {
+    const now = nowMs();
+    for (const [sessionId, session] of this.sessions) {
+      if (session.expiresAt <= now) {
+        this.sessions.delete(sessionId);
+      }
+    }
   }
 }
 
@@ -522,6 +539,10 @@ export function createWorkspaceFileService(input: {
     reconcileAll();
   }, 30_000);
   (periodicRepair as any).unref?.();
+  const periodicSessionSweep = setInterval(() => {
+    fileSessions.sweepExpired();
+  }, 5 * 60_000);
+  (periodicSessionSweep as any).unref?.();
 
   function buildActorKey(actorKey: string | undefined, kind: "client" | "host") {
     return `${kind}:${actorKey?.trim() || kind}`;
@@ -614,6 +635,7 @@ export function createWorkspaceFileService(input: {
         throw new HTTPException(404, { message: `Workspace not found: ${workspaceId}` });
       }
       const deleted = input.repositories.workspaces.deleteById(workspaceId);
+      fileSessions.deleteWorkspace(workspaceId);
       updateRuntimeHealth({ activeWorkspaceId: null, activeWorkspaceUpdatedAt: nowIso() });
       startWatchers();
       return { deleted, workspaceId };
