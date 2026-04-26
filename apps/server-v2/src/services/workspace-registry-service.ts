@@ -10,6 +10,8 @@ import type {
 
 type WorkspacePreset = "minimal" | "remote" | "starter";
 
+const SENSITIVE_NOTES_KEYS = ["opencodePassword", "opencodeUsername", "opencodeToken"];
+
 export type WorkspaceBackend = {
   kind: BackendKind;
   local: null | {
@@ -155,7 +157,13 @@ export function createWorkspaceRegistryService(input: {
       hidden: workspace.isHidden,
       id: workspace.id,
       kind: workspace.kind,
-      notes: workspace.notes,
+      notes: workspace.notes
+        ? (Object.fromEntries(
+            Object.entries(workspace.notes).filter(
+              ([k]) => !SENSITIVE_NOTES_KEYS.includes(k),
+            ),
+          ) as JsonObject)
+        : workspace.notes,
       preset: readPreset(workspace),
       runtime: serializeRuntimeState(runtimeState, backend.kind),
       server: input.servers.serialize(server, { includeBaseUrl: false }),
