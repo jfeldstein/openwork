@@ -920,17 +920,23 @@ function decodeInboxId(id: string): string {
   }
 }
 
+const LIST_ARTIFACTS_MAX_DEPTH = 32;
+const LIST_ARTIFACTS_MAX_ITEMS = 10000;
+
 async function listArtifacts(outboxRoot: string): Promise<Array<{ id: string; path: string; size: number; updatedAt: number }>> {
   const rootResolved = resolve(outboxRoot);
   if (!(await exists(rootResolved))) return [];
 
   const items: Array<{ id: string; path: string; size: number; updatedAt: number }> = [];
-  const walk = async (dir: string) => {
+  const walk = async (dir: string, depth: number) => {
+    if (depth > LIST_ARTIFACTS_MAX_DEPTH) return;
+    if (items.length >= LIST_ARTIFACTS_MAX_ITEMS) return;
     const entries = await readdir(dir, { withFileTypes: true });
     for (const entry of entries) {
+      if (items.length >= LIST_ARTIFACTS_MAX_ITEMS) return;
       const abs = join(dir, entry.name);
       if (entry.isDirectory()) {
-        await walk(abs);
+        await walk(abs, depth + 1);
         continue;
       }
       if (!entry.isFile()) continue;
@@ -946,7 +952,7 @@ async function listArtifacts(outboxRoot: string): Promise<Array<{ id: string; pa
   };
 
   try {
-    await walk(rootResolved);
+    await walk(rootResolved, 0);
   } catch {
     return [];
   }
