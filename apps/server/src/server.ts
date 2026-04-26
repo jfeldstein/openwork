@@ -1025,15 +1025,21 @@ function normalizeResolvedRelativePath(input: string): string {
   return parts.join("/");
 }
 
+const CATALOG_WALK_MAX_ENTRIES = 50000;
+const CATALOG_WALK_MAX_DEPTH = 32;
+
 async function listWorkspaceCatalogEntries(workspaceRoot: string): Promise<FileSessionCatalogEntry[]> {
   const rootResolved = resolve(workspaceRoot);
   const items: FileSessionCatalogEntry[] = [];
 
-  const walk = async (dirPath: string) => {
+  const walk = async (dirPath: string, depth: number) => {
+    if (depth > CATALOG_WALK_MAX_DEPTH) return;
+    if (items.length >= CATALOG_WALK_MAX_ENTRIES) return;
     const entries = await readdir(dirPath, { withFileTypes: true });
     entries.sort((a, b) => a.name.localeCompare(b.name));
 
     for (const entry of entries) {
+      if (items.length >= CATALOG_WALK_MAX_ENTRIES) return;
       const absPath = join(dirPath, entry.name);
       const relRaw = relative(rootResolved, absPath).replace(/\\/g, "/");
       const rel = normalizeResolvedRelativePath(relRaw);
@@ -1047,7 +1053,7 @@ async function listWorkspaceCatalogEntries(workspaceRoot: string): Promise<FileS
           mtimeMs: info.mtimeMs,
           revision: fileRevision({ mtimeMs: info.mtimeMs, size: 0 }),
         });
-        await walk(absPath);
+        await walk(absPath, depth + 1);
         continue;
       }
 
@@ -1064,7 +1070,7 @@ async function listWorkspaceCatalogEntries(workspaceRoot: string): Promise<FileS
   };
 
   if (await exists(rootResolved)) {
-    await walk(rootResolved);
+    await walk(rootResolved, 0);
   }
 
   items.sort((a, b) => a.path.localeCompare(b.path));
