@@ -82,7 +82,7 @@ export interface ServerConfig {
   opencodeUsername?: string;
   opencodePassword?: string;
   approval: ApprovalConfig;
-  corsOrigins: string[];
+  corsOrigins: string[] | false;
   workspaces: WorkspaceInfo[];
   authorizedRoots: string[];
   readOnly: boolean;

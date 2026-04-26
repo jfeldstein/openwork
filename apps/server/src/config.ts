@@ -287,7 +287,12 @@ export async function resolveServerConfig(cli: CliArgs): Promise<ServerConfig> {
 
   const envCorsOrigins = process.env.OPENWORK_CORS_ORIGINS;
   const parsedEnvCors = envCorsOrigins ? parseList(envCorsOrigins) : null;
-  const corsOrigins = cli.corsOrigins ?? parsedEnvCors ?? fileConfig.corsOrigins ?? ["*"];
+  const corsOrigins = cli.corsOrigins ?? parsedEnvCors ?? fileConfig.corsOrigins ?? false;
+
+  if (corsOrigins === false) {
+    console.warn("WARNING: CORS is not configured. No cross-origin requests will be allowed. " +
+                 "Set OPENWORK_CORS_ORIGINS environment variable or --cors flag to enable CORS.");
+  }
 
   const envReadOnly = process.env.OPENWORK_READONLY;
   const parsedReadOnly = envReadOnly

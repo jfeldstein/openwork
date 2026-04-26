@@ -671,6 +671,11 @@ function logOpenCodeRouterDebug(message: string, details?: Record<string, unknow
 function withCors(response: Response, request: Request, config: ServerConfig) {
   const origin = request.headers.get("origin");
   const allowedOrigins = config.corsOrigins;
+
+  if (allowedOrigins === false) {
+    return response;
+  }
+
   let allowOrigin: string | null = null;
   if (allowedOrigins.includes("*")) {
     allowOrigin = "*";
