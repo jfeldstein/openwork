@@ -879,6 +879,13 @@ export function normalizeWorkspaceRelativePath(input: string, options: { allowSu
   return parts.join("/");
 }
 
+function sanitizeContentDispositionFilename(name: string): string {
+  // Strip CR/LF (header injection), quote/backslash (breaks the quoted-string),
+  // and ASCII control chars (0x00-0x1F, 0x7F). Falls back to "download" if empty.
+  const cleaned = String(name ?? "").replace(/[\r\n"\\\x00-\x1F\x7F]/g, "_");
+  return cleaned || "download";
+}
+
 function resolveSafeChildPath(root: string, child: string): string {
   const rootResolved = resolve(root);
   const candidate = resolve(rootResolved, child);
@@ -2630,7 +2637,7 @@ function createRoutes(
     const headers = new Headers();
     headers.set("Content-Type", "application/octet-stream");
     headers.set("Content-Length", String(info.size));
-    headers.set("Content-Disposition", `attachment; filename=\"${basename(relativePath)}\"`);
+    headers.set("Content-Disposition", `attachment; filename="${sanitizeContentDispositionFilename(basename(relativePath))}"`);
     return new Response((Bun as any).file(absPath), { status: 200, headers });
   });
 
@@ -2719,7 +2726,7 @@ function createRoutes(
     const headers = new Headers();
     headers.set("Content-Type", "application/octet-stream");
     headers.set("Content-Length", String(info.size));
-    headers.set("Content-Disposition", `attachment; filename="${basename(relativePath)}"`);
+    headers.set("Content-Disposition", `attachment; filename="${sanitizeContentDispositionFilename(basename(relativePath))}"`);
     return new Response((Bun as any).file(absPath), { status: 200, headers });
   });
 
