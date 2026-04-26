@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { readFile, writeFile, rm, readdir, rename, stat, appendFile, mkdir } from "node:fs/promises";
 import { createHash, randomInt } from "node:crypto";
 import { homedir, hostname } from "node:os";
@@ -886,6 +886,25 @@ function resolveSafeChildPath(root: string, child: string): string {
     throw new ApiError(400, "invalid_path", "Path must point to a file");
   }
   if (!candidate.startsWith(rootResolved + sep)) {
+    throw new ApiError(400, "invalid_path", "Path traversal is not allowed");
+  }
+  let realCandidate: string;
+  try {
+    realCandidate = realpathSync(candidate);
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException)?.code;
+    if (code === "ENOENT") {
+      return candidate;
+    }
+    throw new ApiError(400, "invalid_path", "Path traversal is not allowed");
+  }
+  let realRoot: string;
+  try {
+    realRoot = realpathSync(rootResolved);
+  } catch {
+    realRoot = rootResolved;
+  }
+  if (realCandidate !== realRoot && !realCandidate.startsWith(realRoot + sep)) {
     throw new ApiError(400, "invalid_path", "Path traversal is not allowed");
   }
   return candidate;

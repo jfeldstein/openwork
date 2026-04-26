@@ -225,6 +225,25 @@ function resolveSafeChildPath(root: string, child: string) {
   if (candidate === rootResolved || !candidate.startsWith(rootResolved + path.sep)) {
     throw new RouteError(400, "invalid_request", "Path traversal is not allowed.");
   }
+  let realCandidate: string;
+  try {
+    realCandidate = fs.realpathSync(candidate);
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException)?.code;
+    if (code === "ENOENT") {
+      return candidate;
+    }
+    throw new RouteError(400, "invalid_request", "Path traversal is not allowed.");
+  }
+  let realRoot: string;
+  try {
+    realRoot = fs.realpathSync(rootResolved);
+  } catch {
+    realRoot = rootResolved;
+  }
+  if (realCandidate !== realRoot && !realCandidate.startsWith(realRoot + path.sep)) {
+    throw new RouteError(400, "invalid_request", "Path traversal is not allowed.");
+  }
   return candidate;
 }
 
