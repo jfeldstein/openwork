@@ -879,6 +879,19 @@ export function normalizeWorkspaceRelativePath(input: string, options: { allowSu
   return parts.join("/");
 }
 
+const fileWriteLocks = new Map<string, Promise<unknown>>();
+
+async function withFileWriteLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  const prev = fileWriteLocks.get(key) ?? Promise.resolve();
+  const run = prev.catch(() => {}).then(fn);
+  fileWriteLocks.set(key, run);
+  try {
+    return await run;
+  } finally {
+    if (fileWriteLocks.get(key) === run) fileWriteLocks.delete(key);
+  }
+}
+
 function resolveSafeChildPath(root: string, child: string): string {
   const rootResolved = resolve(root);
   const candidate = resolve(rootResolved, child);
@@ -2932,47 +2945,49 @@ function createRoutes(
 
     for (const entry of plan) {
       try {
-        const before = (await exists(entry.absPath)) ? await stat(entry.absPath) : null;
-        const currentRevision = before ? fileRevision(before) : null;
-        if (!entry.force && entry.ifMatchRevision && currentRevision !== entry.ifMatchRevision) {
-          items.push({
-            ok: false,
-            path: entry.path,
-            code: "conflict",
-            message: "File changed before write could be applied",
-            expectedRevision: entry.ifMatchRevision,
-            currentRevision,
+        const result = await withFileWriteLock(entry.absPath, async () => {
+          const before = (await exists(entry.absPath)) ? await stat(entry.absPath) : null;
+          const currentRevision = before ? fileRevision(before) : null;
+          if (!entry.force && entry.ifMatchRevision && currentRevision !== entry.ifMatchRevision) {
+            return {
+              ok: false as const,
+              path: entry.path,
+              code: "conflict",
+              message: "File changed before write could be applied",
+              expectedRevision: entry.ifMatchRevision,
+              currentRevision,
+            };
+          }
+
+          await ensureDir(dirname(entry.absPath));
+          const tmp = `${entry.absPath}.tmp-${shortId()}`;
+          await writeFile(tmp, entry.bytes);
+          await rename(tmp, entry.absPath);
+          const after = await stat(entry.absPath);
+          const revision = fileRevision(after);
+
+          recordWorkspaceFileEvent(workspace.id, { type: "write", path: entry.path, revision });
+
+          await recordAudit(workspace.path, {
+            id: shortId(),
+            workspaceId: workspace.id,
+            actor: ctx.actor ?? { type: "remote" },
+            action: "workspace.files.session.write",
+            target: entry.absPath,
+            summary: `Wrote ${entry.path} via file session`,
+            timestamp: Date.now(),
           });
-          continue;
-        }
 
-        await ensureDir(dirname(entry.absPath));
-        const tmp = `${entry.absPath}.tmp-${shortId()}`;
-        await writeFile(tmp, entry.bytes);
-        await rename(tmp, entry.absPath);
-        const after = await stat(entry.absPath);
-        const revision = fileRevision(after);
-
-        recordWorkspaceFileEvent(workspace.id, { type: "write", path: entry.path, revision });
-
-        await recordAudit(workspace.path, {
-          id: shortId(),
-          workspaceId: workspace.id,
-          actor: ctx.actor ?? { type: "remote" },
-          action: "workspace.files.session.write",
-          target: entry.absPath,
-          summary: `Wrote ${entry.path} via file session`,
-          timestamp: Date.now(),
+          return {
+            ok: true as const,
+            path: entry.path,
+            bytes: entry.bytes.byteLength,
+            updatedAt: after.mtimeMs,
+            revision,
+            previousRevision: entry.beforeRevision,
+          };
         });
-
-        items.push({
-          ok: true,
-          path: entry.path,
-          bytes: entry.bytes.byteLength,
-          updatedAt: after.mtimeMs,
-          revision,
-          previousRevision: entry.beforeRevision,
-        });
+        items.push(result);
       } catch (error) {
         const message = error instanceof Error ? error.message : "Failed to write file";
         items.push({ ok: false, path: entry.path, code: "write_failed", message });
