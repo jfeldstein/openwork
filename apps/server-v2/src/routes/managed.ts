@@ -459,6 +459,9 @@ export function registerManagedRoutes(app: Hono<AppBindings>) {
     async (c) => {
       const { requestContext, workspaceId } = requireWorkspace(c);
       const sensitiveMode = (new URL(c.req.url).searchParams.get("sensitive")?.trim() as "auto" | "exclude" | "include" | null) ?? "auto";
+      if (sensitiveMode === "include") {
+        requestContext.services.auth.requireHost(requestContext.actor);
+      }
       const result = await requestContext.services.managed.exportWorkspace(workspaceId, { sensitiveMode: sensitiveMode === "exclude" || sensitiveMode === "include" || sensitiveMode === "auto" ? sensitiveMode : "auto" });
       if ("conflict" in result) {
         return c.json({ code: "workspace_export_requires_decision", details: { warnings: result.warnings }, message: "This workspace includes sensitive config. Choose whether to exclude it or include it before exporting." }, 409);
@@ -793,6 +796,9 @@ export function registerManagedRoutes(app: Hono<AppBindings>) {
   addCompatibilityRoute(app, "GET", "/workspace/:workspaceId/export", async (c) => {
     const { requestContext, workspaceId } = requireWorkspace(c);
     const sensitiveMode = (new URL(c.req.url).searchParams.get("sensitive")?.trim() as "auto" | "exclude" | "include" | null) ?? "auto";
+    if (sensitiveMode === "include") {
+      requestContext.services.auth.requireHost(requestContext.actor);
+    }
     const result = await requestContext.services.managed.exportWorkspace(workspaceId, { sensitiveMode: sensitiveMode === "exclude" || sensitiveMode === "include" || sensitiveMode === "auto" ? sensitiveMode : "auto" });
     if ("conflict" in result) {
       return c.json({ code: "workspace_export_requires_decision", details: { warnings: result.warnings }, message: "This workspace includes sensitive config. Choose whether to exclude it or include it before exporting." }, 409);
