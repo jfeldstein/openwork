@@ -1119,7 +1119,7 @@ export function createOpenworkServerClient(options: { baseUrl: string; token?: s
     getConfig: (workspaceId: string) =>
       requestJson<{ opencode: Record<string, unknown>; openwork: Record<string, unknown>; updatedAt?: number | null }>(
         baseUrl,
-        `/workspace/${workspaceId}/config`,
+        `/workspace/${encodeURIComponent(workspaceId)}/config`,
         { token, hostToken, timeoutMs: timeouts.config },
       ),
     setOpenCodeRouterTelegramToken: (
@@ -1317,7 +1317,7 @@ export function createOpenworkServerClient(options: { baseUrl: string; token?: s
         },
       ),
     patchConfig: (workspaceId: string, payload: { opencode?: Record<string, unknown>; openwork?: Record<string, unknown> }) =>
-      requestJson<{ updatedAt?: number | null }>(baseUrl, `/workspace/${workspaceId}/config`, {
+      requestJson<{ updatedAt?: number | null }>(baseUrl, `/workspace/${encodeURIComponent(workspaceId)}/config`, {
         token,
         hostToken,
         method: "PATCH",
@@ -1341,12 +1341,12 @@ export function createOpenworkServerClient(options: { baseUrl: string; token?: s
       const query = typeof options?.since === "number" ? `?since=${options.since}` : "";
       return requestJson<{ items: OpenworkReloadEvent[]; cursor?: number }>(
         baseUrl,
-        `/workspace/${workspaceId}/events${query}`,
+        `/workspace/${encodeURIComponent(workspaceId)}/events${query}`,
         { token, hostToken },
       );
     },
     reloadEngine: (workspaceId: string) =>
-      requestJson<{ ok: boolean; reloadedAt?: number }>(baseUrl, `/workspace/${workspaceId}/engine/reload`, {
+      requestJson<{ ok: boolean; reloadedAt?: number }>(baseUrl, `/workspace/${encodeURIComponent(workspaceId)}/engine/reload`, {
         token,
         hostToken,
         method: "POST",
@@ -1355,27 +1355,27 @@ export function createOpenworkServerClient(options: { baseUrl: string; token?: s
       const query = options?.includeGlobal ? "?includeGlobal=true" : "";
       return requestJson<{ items: OpenworkPluginItem[]; loadOrder: string[] }>(
         baseUrl,
-        `/workspace/${workspaceId}/plugins${query}`,
+        `/workspace/${encodeURIComponent(workspaceId)}/plugins${query}`,
         { token, hostToken },
       );
     },
     addPlugin: (workspaceId: string, spec: string) =>
       requestJson<{ items: OpenworkPluginItem[]; loadOrder: string[] }>(
         baseUrl,
-        `/workspace/${workspaceId}/plugins`,
+        `/workspace/${encodeURIComponent(workspaceId)}/plugins`,
         { token, hostToken, method: "POST", body: { spec } },
       ),
     removePlugin: (workspaceId: string, name: string) =>
       requestJson<{ items: OpenworkPluginItem[]; loadOrder: string[] }>(
         baseUrl,
-        `/workspace/${workspaceId}/plugins/${encodeURIComponent(name)}`,
+        `/workspace/${encodeURIComponent(workspaceId)}/plugins/${encodeURIComponent(name)}`,
         { token, hostToken, method: "DELETE" },
       ),
     listSkills: (workspaceId: string, options?: { includeGlobal?: boolean }) => {
       const query = options?.includeGlobal ? "?includeGlobal=true" : "";
       return requestJson<{ items: OpenworkSkillItem[] }>(
         baseUrl,
-        `/workspace/${workspaceId}/skills${query}`,
+        `/workspace/${encodeURIComponent(workspaceId)}/skills${query}`,
         { token, hostToken },
       );
     },
@@ -1400,7 +1400,7 @@ export function createOpenworkServerClient(options: { baseUrl: string; token?: s
     ) =>
       requestJson<{ ok: boolean; name: string; path: string; action: "added" | "updated"; written: number; skipped: number }>(
         baseUrl,
-        `/workspace/${workspaceId}/skills/hub/${encodeURIComponent(name)}`,
+        `/workspace/${encodeURIComponent(workspaceId)}/skills/hub/${encodeURIComponent(name)}`,
         {
           token,
           hostToken,
@@ -1415,12 +1415,12 @@ export function createOpenworkServerClient(options: { baseUrl: string; token?: s
       const query = options?.includeGlobal ? "?includeGlobal=true" : "";
       return requestJson<OpenworkSkillContent>(
         baseUrl,
-        `/workspace/${workspaceId}/skills/${encodeURIComponent(name)}${query}`,
+        `/workspace/${encodeURIComponent(workspaceId)}/skills/${encodeURIComponent(name)}${query}`,
         { token, hostToken },
       );
     },
     upsertSkill: (workspaceId: string, payload: { name: string; content: string; description?: string }) =>
-      requestJson<OpenworkSkillItem>(baseUrl, `/workspace/${workspaceId}/skills`, {
+      requestJson<OpenworkSkillItem>(baseUrl, `/workspace/${encodeURIComponent(workspaceId)}/skills`, {
         token,
         hostToken,
         method: "POST",
@@ -1429,7 +1429,7 @@ export function createOpenworkServerClient(options: { baseUrl: string; token?: s
     deleteSkill: (workspaceId: string, name: string) =>
       requestJson<{ path: string }>(
         baseUrl,
-        `/workspace/${workspaceId}/skills/${encodeURIComponent(name)}`,
+        `/workspace/${encodeURIComponent(workspaceId)}/skills/${encodeURIComponent(name)}`,
         {
           token,
           hostToken,
@@ -1437,23 +1437,23 @@ export function createOpenworkServerClient(options: { baseUrl: string; token?: s
         },
       ),
     listMcp: (workspaceId: string) =>
-      requestJson<{ items: OpenworkMcpItem[] }>(baseUrl, `/workspace/${workspaceId}/mcp`, { token, hostToken }),
+      requestJson<{ items: OpenworkMcpItem[] }>(baseUrl, `/workspace/${encodeURIComponent(workspaceId)}/mcp`, { token, hostToken }),
     addMcp: (workspaceId: string, payload: { name: string; config: Record<string, unknown> }) =>
-      requestJson<{ items: OpenworkMcpItem[] }>(baseUrl, `/workspace/${workspaceId}/mcp`, {
+      requestJson<{ items: OpenworkMcpItem[] }>(baseUrl, `/workspace/${encodeURIComponent(workspaceId)}/mcp`, {
         token,
         hostToken,
         method: "POST",
         body: payload,
       }),
     removeMcp: (workspaceId: string, name: string) =>
-      requestJson<{ items: OpenworkMcpItem[] }>(baseUrl, `/workspace/${workspaceId}/mcp/${encodeURIComponent(name)}`, {
+      requestJson<{ items: OpenworkMcpItem[] }>(baseUrl, `/workspace/${encodeURIComponent(workspaceId)}/mcp/${encodeURIComponent(name)}`, {
         token,
         hostToken,
         method: "DELETE",
       }),
 
     logoutMcpAuth: (workspaceId: string, name: string) =>
-      requestJson<{ ok: true }>(baseUrl, `/workspace/${workspaceId}/mcp/${encodeURIComponent(name)}/auth`, {
+      requestJson<{ ok: true }>(baseUrl, `/workspace/${encodeURIComponent(workspaceId)}/mcp/${encodeURIComponent(name)}/auth`, {
         token,
         hostToken,
         method: "DELETE",
@@ -1462,35 +1462,35 @@ export function createOpenworkServerClient(options: { baseUrl: string; token?: s
     listCommands: (workspaceId: string, scope: "workspace" | "global" = "workspace") =>
       requestJson<{ items: OpenworkCommandItem[] }>(
         baseUrl,
-        `/workspace/${workspaceId}/commands?scope=${scope}`,
+        `/workspace/${encodeURIComponent(workspaceId)}/commands?scope=${scope}`,
         { token, hostToken },
       ),
     listAudit: (workspaceId: string, limit = 50) =>
       requestJson<{ items: OpenworkAuditEntry[] }>(
         baseUrl,
-        `/workspace/${workspaceId}/audit?limit=${limit}`,
+        `/workspace/${encodeURIComponent(workspaceId)}/audit?limit=${limit}`,
         { token, hostToken },
       ),
     upsertCommand: (
       workspaceId: string,
       payload: { name: string; description?: string; template: string; agent?: string; model?: string | null; subtask?: boolean },
     ) =>
-      requestJson<{ items: OpenworkCommandItem[] }>(baseUrl, `/workspace/${workspaceId}/commands`, {
+      requestJson<{ items: OpenworkCommandItem[] }>(baseUrl, `/workspace/${encodeURIComponent(workspaceId)}/commands`, {
         token,
         hostToken,
         method: "POST",
         body: payload,
       }),
     deleteCommand: (workspaceId: string, name: string) =>
-      requestJson<{ ok: boolean }>(baseUrl, `/workspace/${workspaceId}/commands/${encodeURIComponent(name)}`, {
+      requestJson<{ ok: boolean }>(baseUrl, `/workspace/${encodeURIComponent(workspaceId)}/commands/${encodeURIComponent(name)}`, {
         token,
         hostToken,
         method: "DELETE",
       }),
     listScheduledJobs: (workspaceId: string) =>
-      requestJson<{ items: ScheduledJob[] }>(baseUrl, `/workspace/${workspaceId}/scheduler/jobs`, { token, hostToken }),
+      requestJson<{ items: ScheduledJob[] }>(baseUrl, `/workspace/${encodeURIComponent(workspaceId)}/scheduler/jobs`, { token, hostToken }),
     deleteScheduledJob: (workspaceId: string, name: string) =>
-      requestJson<{ job: ScheduledJob }>(baseUrl, `/workspace/${workspaceId}/scheduler/jobs/${encodeURIComponent(name)}`,
+      requestJson<{ job: ScheduledJob }>(baseUrl, `/workspace/${encodeURIComponent(workspaceId)}/scheduler/jobs/${encodeURIComponent(name)}`,
         {
           token,
           hostToken,
