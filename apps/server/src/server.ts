@@ -3697,8 +3697,7 @@ function createRoutes(
     return jsonResponse(result);
   });
 
-  addRoute(routes, "POST", "/share/bundles/publish", "client", async (ctx) => {
-    requireClientScope(ctx, "viewer");
+  addRoute(routes, "POST", "/share/bundles/publish", "host", async (ctx) => {
     const body = await readJsonBody(ctx.request);
     if (typeof body.baseUrl === "string" && body.baseUrl.trim()) {
       throw new ApiError(
