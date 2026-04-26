@@ -9,6 +9,7 @@ import type { RuntimeService } from "./runtime-service.js";
 import type { ConfigMaterializationService } from "./config-materialization-service.js";
 import { RouteError } from "../http.js";
 import { requestRemoteOpenwork, requestRemoteOpenworkRaw, resolveRemoteWorkspaceTarget } from "../adapters/remote-openwork.js";
+import { LocalFileSessionStore, type FileSessionEvent } from "./local-file-session-store.js";
 
 const FILE_SESSION_DEFAULT_TTL_MS = 15 * 60 * 1000;
 const FILE_SESSION_MIN_TTL_MS = 30 * 1000;
@@ -43,96 +44,6 @@ type FileCatalogEntry = {
   revision: string;
   size: number;
 };
-
-type FileSessionRecord = {
-  actorTokenHash: string;
-  canWrite: boolean;
-  createdAt: number;
-  expiresAt: number;
-  id: string;
-  workspaceId: string;
-  workspaceRoot: string;
-};
-
-type FileSessionEvent = {
-  id: string;
-  path: string;
-  revision?: string;
-  seq: number;
-  timestamp: number;
-  toPath?: string;
-  type: "delete" | "mkdir" | "rename" | "write";
-  workspaceId: string;
-};
-
-class LocalFileSessionStore {
-  private sessions = new Map<string, FileSessionRecord>();
-
-  private workspaceEvents = new Map<string, { events: FileSessionEvent[]; seq: number }>();
-
-  close(sessionId: string) {
-    return this.sessions.delete(sessionId);
-  }
-
-  create(input: Omit<FileSessionRecord, "createdAt" | "expiresAt" | "id"> & { ttlMs: number }) {
-    const now = nowMs();
-    const record: FileSessionRecord = {
-      ...input,
-      createdAt: now,
-      expiresAt: now + input.ttlMs,
-      id: randomUUID(),
-    };
-    this.sessions.set(record.id, record);
-    return record;
-  }
-
-  get(sessionId: string) {
-    const session = this.sessions.get(sessionId) ?? null;
-    if (session && session.expiresAt <= nowMs()) {
-      this.sessions.delete(sessionId);
-      return null;
-    }
-    return session;
-  }
-
-  listWorkspaceEvents(workspaceId: string, since = 0) {
-    const state = this.workspaceEvents.get(workspaceId);
-    if (!state) {
-      return { cursor: 0, items: [] as FileSessionEvent[] };
-    }
-    return {
-      cursor: state.seq,
-      items: state.events.filter((event) => event.seq > since),
-    };
-  }
-
-  recordWorkspaceEvent(input: Omit<FileSessionEvent, "id" | "seq" | "timestamp">) {
-    const state = this.workspaceEvents.get(input.workspaceId) ?? { events: [], seq: 0 };
-    const event: FileSessionEvent = {
-      ...input,
-      id: randomUUID(),
-      seq: state.seq + 1,
-      timestamp: nowMs(),
-    };
-    state.seq = event.seq;
-    state.events.push(event);
-    if (state.events.length > 500) {
-      state.events.splice(0, state.events.length - 500);
-    }
-    this.workspaceEvents.set(input.workspaceId, state);
-    return event;
-  }
-
-  renew(sessionId: string, ttlMs: number) {
-    const session = this.get(sessionId);
-    if (!session) {
-      return null;
-    }
-    session.expiresAt = nowMs() + ttlMs;
-    this.sessions.set(sessionId, session);
-    return session;
-  }
-}
 
 function nowMs() {
   return Date.now();
