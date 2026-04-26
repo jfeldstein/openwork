@@ -1,9 +1,18 @@
+import { timingSafeEqual } from "node:crypto";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { readFile, writeFile } from "node:fs/promises";
 
 import type { ServerConfig, TokenScope } from "./types.js";
 import { ensureDir, exists, hashToken, shortId } from "./utils.js";
+
+function tokensMatch(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b) return false;
+  const ba = Buffer.from(a);
+  const bb = Buffer.from(b);
+  if (ba.length !== bb.length) return false;
+  return timingSafeEqual(ba, bb);
+}
 
 export type TokenRecord = {
   id: string;
@@ -141,7 +150,7 @@ export class TokenService {
   async scopeForToken(token: string): Promise<TokenScope | null> {
     const trimmed = token.trim();
     if (!trimmed) return null;
-    if (trimmed === this.config.token) return "collaborator";
+    if (tokensMatch(trimmed, this.config.token)) return "collaborator";
     await this.ensureLoaded();
     const found = this.byHash.get(hashToken(trimmed));
     return found?.scope ?? null;

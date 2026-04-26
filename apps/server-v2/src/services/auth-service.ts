@@ -1,4 +1,14 @@
+import { timingSafeEqual } from "node:crypto";
+
 import { HTTPException } from "hono/http-exception";
+
+function tokensMatch(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b) return false;
+  const ba = Buffer.from(a);
+  const bb = Buffer.from(b);
+  if (ba.length !== bb.length) return false;
+  return timingSafeEqual(ba, bb);
+}
 
 export type RequestActor = {
   kind: "anonymous" | "client" | "host";
@@ -49,16 +59,16 @@ export function createAuthService() {
 
   function resolveActor(headers: Headers): RequestActor {
     const hostHeader = headers.get("x-openwork-host-token")?.trim() ?? "";
-    if (hostToken && hostHeader && hostHeader === hostToken) {
+    if (tokensMatch(hostToken, hostHeader)) {
       return { kind: "host" };
     }
 
     const bearer = readBearer(headers);
-    if (hostToken && bearer && bearer === hostToken) {
+    if (tokensMatch(hostToken, bearer)) {
       return { kind: "host" };
     }
 
-    if (clientToken && bearer && bearer === clientToken) {
+    if (tokensMatch(clientToken, bearer)) {
       return { kind: "client" };
     }
 

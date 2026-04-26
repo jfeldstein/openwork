@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { readFile, writeFile, rm, readdir, rename, stat, appendFile, mkdir } from "node:fs/promises";
-import { createHash, randomInt } from "node:crypto";
+import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 import { homedir, hostname } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import type { ApprovalRequest, Capabilities, ServerConfig, WorkspaceInfo, Actor, ReloadReason, ReloadTrigger, TokenScope } from "./types.js";
@@ -705,9 +705,17 @@ async function requireClient(request: Request, config: ServerConfig, tokens: Tok
   return { type: "remote", clientId, tokenHash: hashToken(token), scope };
 }
 
+function tokensMatch(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b) return false;
+  const ba = Buffer.from(a);
+  const bb = Buffer.from(b);
+  if (ba.length !== bb.length) return false;
+  return timingSafeEqual(ba, bb);
+}
+
 async function requireHost(request: Request, config: ServerConfig, tokens: TokenService): Promise<Actor> {
   const hostToken = request.headers.get("x-openwork-host-token");
-  if (hostToken && hostToken === config.hostToken) {
+  if (hostToken && tokensMatch(hostToken, config.hostToken)) {
     return { type: "host", tokenHash: hashToken(hostToken), scope: "owner" };
   }
 
